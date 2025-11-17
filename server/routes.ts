@@ -61,7 +61,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/applications", 
     (req, res, next) => {
       upload.single("resume")(req, res, (err) => {
-        multerErrorHandler(err, req, res, next);
+        return multerErrorHandler(err, req, res, next);
       });
     },
     async (req, res) => {

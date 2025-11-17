@@ -19,7 +19,11 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
-export default function ApplicationForm() {
+interface ApplicationFormProps {
+  jobTitle: string;
+}
+
+export default function ApplicationForm({ jobTitle }: ApplicationFormProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string>("");
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -61,6 +65,8 @@ export default function ApplicationForm() {
       setFileError("");
     },
     onError: (error: Error) => {
+      setSelectedFile(null);
+      setFileError(error.message);
       toast({
         title: "Submission Failed",
         description: error.message,
@@ -99,7 +105,7 @@ export default function ApplicationForm() {
                 Application Submitted Successfully!
               </h3>
               <p className="text-muted-foreground max-w-md" data-testid="text-success-message">
-                Thank you for applying to the Senior Frontend Developer position. 
+                Thank you for applying to the {jobTitle} position. 
                 We've received your application and will review it shortly. 
                 You'll hear from us within 5-7 business days.
               </p>
@@ -122,7 +128,7 @@ export default function ApplicationForm() {
     <Card>
       <CardHeader>
         <CardTitle className="text-2xl" data-testid="heading-form-title">
-          Apply for Senior Frontend Developer
+          Apply for {jobTitle}
         </CardTitle>
         <CardDescription data-testid="text-form-description">
           Fill out the form below to submit your application. All fields are required.

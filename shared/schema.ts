@@ -30,6 +30,9 @@ export const jobApplications = pgTable("job_applications", {
 export const insertJobApplicationSchema = createInsertSchema(jobApplications).omit({
   id: true,
   submittedAt: true,
+}).required({
+  resumeFilename: true,
+  resumePath: true,
 });
 
 export type InsertJobApplication = z.infer<typeof insertJobApplicationSchema>;
