@@ -1,9 +1,11 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { storage } from "./storage";
+import { insertJobApplicationSchema } from "@shared/schema";
+import { fromZodError } from "zod-validation-error";
 
 const uploadsDir = path.join(process.cwd(), "server", "uploads");
 if (!fs.existsSync(uploadsDir)) {
@@ -41,49 +43,72 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  app.post("/api/applications", upload.single("resume"), async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ message: "Resume file is required" });
+  const multerErrorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        return res.status(400).json({ message: "File size exceeds 5MB limit" });
       }
+      return res.status(400).json({ message: err.message });
+    }
+    
+    if (err) {
+      return res.status(400).json({ message: err.message || "File upload error" });
+    }
+    
+    next();
+  };
 
-      const { name, email, phone } = req.body;
+  app.post("/api/applications", 
+    (req, res, next) => {
+      upload.single("resume")(req, res, (err) => {
+        multerErrorHandler(err, req, res, next);
+      });
+    },
+    async (req, res) => {
+      try {
+        if (!req.file) {
+          return res.status(400).json({ message: "Resume file is required" });
+        }
 
-      if (!name || !email || !phone) {
-        if (req.file.path) {
+        const validationResult = insertJobApplicationSchema.safeParse({
+          name: req.body.name,
+          email: req.body.email,
+          phone: req.body.phone,
+          resumeFilename: req.file.originalname,
+          resumePath: req.file.path,
+        });
+
+        if (!validationResult.success) {
+          if (req.file.path) {
+            fs.unlinkSync(req.file.path);
+          }
+          const validationError = fromZodError(validationResult.error);
+          return res.status(400).json({ message: validationError.message });
+        }
+
+        const application = await storage.createJobApplication(validationResult.data);
+
+        res.status(201).json({
+          message: "Application submitted successfully",
+          application: {
+            id: application.id,
+            name: application.name,
+            email: application.email,
+            submittedAt: application.submittedAt,
+          },
+        });
+      } catch (error) {
+        if (req.file?.path && fs.existsSync(req.file.path)) {
           fs.unlinkSync(req.file.path);
         }
-        return res.status(400).json({ message: "All fields are required" });
+        
+        console.error("Error submitting application:", error);
+        res.status(500).json({ 
+          message: error instanceof Error ? error.message : "Failed to submit application" 
+        });
       }
-
-      const application = await storage.createJobApplication({
-        name,
-        email,
-        phone,
-        resumeFilename: req.file.originalname,
-        resumePath: req.file.path,
-      });
-
-      res.status(201).json({
-        message: "Application submitted successfully",
-        application: {
-          id: application.id,
-          name: application.name,
-          email: application.email,
-          submittedAt: application.submittedAt,
-        },
-      });
-    } catch (error) {
-      if (req.file?.path && fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
-      }
-      
-      console.error("Error submitting application:", error);
-      res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to submit application" 
-      });
     }
-  });
+  );
 
   app.get("/api/applications", async (req, res) => {
     try {

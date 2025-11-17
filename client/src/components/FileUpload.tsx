@@ -10,6 +10,7 @@ interface FileUploadProps {
 
 export default function FileUpload({ onFileSelect, selectedFile, error }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [validationError, setValidationError] = useState<string>("");
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -47,20 +48,24 @@ export default function FileUpload({ onFileSelect, selectedFile, error }: FileUp
     ];
     
     if (!validTypes.includes(file.type)) {
+      setValidationError("Invalid file type. Only PDF, DOC, and DOCX files are allowed.");
       onFileSelect(null);
       return;
     }
 
     const maxSize = 5 * 1024 * 1024;
     if (file.size > maxSize) {
+      setValidationError("File size exceeds 5MB limit. Please choose a smaller file.");
       onFileSelect(null);
       return;
     }
 
+    setValidationError("");
     onFileSelect(file);
   };
 
   const handleRemove = () => {
+    setValidationError("");
     onFileSelect(null);
   };
 
@@ -69,6 +74,8 @@ export default function FileUpload({ onFileSelect, selectedFile, error }: FileUp
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
+
+  const displayError = error || validationError;
 
   return (
     <div className="space-y-2">
@@ -93,12 +100,14 @@ export default function FileUpload({ onFileSelect, selectedFile, error }: FileUp
             transition-colors
             ${isDragging 
               ? 'border-primary bg-primary/5' 
-              : 'border-input hover:border-primary/50 hover-elevate'
+              : displayError
+                ? 'border-destructive'
+                : 'border-input hover:border-primary/50 hover-elevate'
             }
           `}
           data-testid="label-file-upload"
         >
-          <Upload className={`h-10 w-10 mb-3 ${isDragging ? 'text-primary' : 'text-muted-foreground'}`} />
+          <Upload className={`h-10 w-10 mb-3 ${isDragging ? 'text-primary' : displayError ? 'text-destructive' : 'text-muted-foreground'}`} />
           <p className="text-base font-medium mb-1" data-testid="text-upload-instruction">
             Drop your resume here or click to browse
           </p>
@@ -135,9 +144,9 @@ export default function FileUpload({ onFileSelect, selectedFile, error }: FileUp
         </div>
       )}
       
-      {error && (
+      {displayError && (
         <p className="text-sm text-destructive" data-testid="text-error">
-          {error}
+          {displayError}
         </p>
       )}
     </div>
