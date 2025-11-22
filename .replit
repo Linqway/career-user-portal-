@@ -11,7 +11,7 @@ build = ["npm", "run", "build"]
 run = ["npm", "run", "start"]
 
 [[ports]]
-localPort = 5000
+localPort = 5002
 externalPort = 80
 
 [[ports]]
@@ -19,7 +19,7 @@ localPort = 37143
 externalPort = 3000
 
 [env]
-PORT = "5000"
+PORT = "5002"
 
 [workflows]
 runButton = "Project"
@@ -40,4 +40,4 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "npm run dev"
-waitForPort = 5000
+waitForPort = 5002
